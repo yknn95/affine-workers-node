@@ -1,5 +1,19 @@
 import { cloneHeader, fixUrl, isOriginAllowed, isRefererAllowed, log, respBadRequest, respNotFound } from '@affine/utils';
 
+function extractRealURL(url: string): string {
+  try {
+    // 如果 URL 包含嵌套的 image-proxy URL，递归提取真实的图片 URL
+    const urlObj = new URL(url);
+    const nestedUrl = urlObj.searchParams.get('url');
+    if (nestedUrl) {
+      return extractRealURL(decodeURIComponent(nestedUrl));
+    }
+    return url;
+  } catch (_) {
+    return url;
+  }
+}
+
 export async function imageProxy(request: Request) {
   const origin = request.headers.get('Origin') ?? '';
   const referer = request.headers.get('Referer') ?? '';
@@ -14,9 +28,11 @@ export async function imageProxy(request: Request) {
     return respBadRequest('Missing "url" parameter');
   }
 
-  const targetURL = fixUrl(imageURL);
+  // 提取真实的图片 URL（处理嵌套情况）
+  const realImageURL = extractRealURL(imageURL);
+  const targetURL = fixUrl(realImageURL);
   if (!targetURL) {
-    log('Invalid URL', 'ERROR', { origin, url: imageURL });
+    log('Invalid URL', 'ERROR', { origin, url: realImageURL });
     return respBadRequest('Invalid URL', { allowOrigin: origin });
   }
 
@@ -48,9 +64,10 @@ export async function imageProxy(request: Request) {
   } else {
     log('Failed to fetch image', 'ERROR', {
       origin,
-      url: imageURL,
+      url: realImageURL,
       status: response.status,
     });
     return respBadRequest('Failed to fetch image', { allowOrigin: origin });
   }
 }
+

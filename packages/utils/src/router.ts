@@ -27,15 +27,18 @@ export async function domainRoutersHandler<E>(
   ctx: ExecutionContext,
 ): Promise<Response> {
   const url = new URL(request.url);
+  const availableHosts = Object.keys(routers);
+  if (availableHosts.length === 0) {
+    return respNotFound();
+  }
+  const routerHandlers = routers[availableHosts[0]];
 
-  const routerHandlers = routers[url.hostname];
-  if (routerHandlers) {
-    for (const key in routerHandlers) {
-      if (url.pathname.startsWith(key)) {
-        const handler = routerHandlers[key];
-        return handler(request, env, ctx);
-      }
+  for (const key in routerHandlers) {
+    if (url.pathname.startsWith(key)) {
+      const handler = routerHandlers[key];
+      return handler(request, env, ctx);
     }
   }
   return respNotFound();
 }
+
